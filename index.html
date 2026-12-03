@@ -1,0 +1,66 @@
+<!doctype html><html lang="ru"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Мой помощник</title><link rel="icon" href="icon.png"><meta name="theme-color" content="#1b1f3b">
+<style>
+:root{--a:#7c5cff;--t:#fff;--g:rgba(255,255,255,.13)}
+body.light{--t:#161827;--g:rgba(255,255,255,.55)}
+*{box-sizing:border-box}body{margin:0;font-family:system-ui,sans-serif;color:var(--t);min-height:100vh;padding:12px 16px 90px}
+#bg{position:fixed;inset:0;z-index:-1;background:linear-gradient(160deg,#1b1f3b,var(--a));background-size:cover;background-position:center}
+body.light #bg{background:linear-gradient(160deg,#f4f5ff,var(--a))}
+.card,button,input,select{background:var(--g);border:1px solid rgba(255,255,255,.3);border-radius:16px;color:var(--t);backdrop-filter:blur(14px);font:inherit}
+.card{padding:12px;margin:10px 0}button,input,select{padding:9px 12px}input,select{width:100%;margin:3px 0;min-width:0}
+option{color:#000}.row{display:flex;gap:6px;align-items:center}.on{background:var(--a);color:#fff}
+nav{position:fixed;bottom:8px;left:8px;right:8px;display:flex;gap:4px}nav button{flex:1;padding:12px 0;font-size:12px}
+#car{position:fixed;inset:0;display:none;z-index:9;background:#c00;color:#fff;align-items:center;justify-content:center;flex-direction:column;font-size:28px;text-align:center}
+#car b{font-size:110px;animation:z .5s infinite alternate}@keyframes z{from{transform:scale(.5)}to{transform:scale(2)}}
+</style></head><body><div id="bg"></div><h2 id="title">Мой помощник</h2><main id="m"></main><nav id="n"></nav>
+<div id="car"><b>🏎️</b><p>БУ! Кими Антонелли<br>на обгон!</p></div><script>
+const $=s=>document.querySelector(s),days=['Пн','Вт','Ср','Чт','Пт','Сб'];
+const def={week:[[],[],[],[],[],[]],bells:[],changes:{},rem:[],links:[],done:{},theme:'dark',color:'#7c5cff'};
+let S=def;try{S={...def,...JSON.parse(localStorage.s||'{}')}}catch(e){}
+const save=()=>localStorage.s=JSON.stringify(S);
+const esc=x=>String(x??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const iso=(d=new Date())=>new Date(d-d.getTimezoneOffset()*6e4).toISOString().slice(0,10);
+let tab=0,day=Math.min((new Date().getDay()+6)%7,5),date=iso();
+// файлы (обои, звук, книги) хранятся в IndexedDB
+const db=new Promise(r=>{const q=indexedDB.open('f',1);q.onupgradeneeded=()=>q.result.createObjectStore('f');q.onsuccess=()=>r(q.result)});
+async function store(mode,fn){const d=await db;return new Promise(r=>{const q=fn(d.transaction('f',mode).objectStore('f'));q.onsuccess=()=>r(q.result)})}
+const put=(k,v)=>store('readwrite',o=>o.put(v,k)),get=k=>store('readonly',o=>o.get(k)),keys=()=>store('readonly',o=>o.getAllKeys());
+let ac;const unlock=()=>{ac=ac||new AudioContext();ac.resume()};addEventListener('pointerdown',unlock);
+function tone(list,type='sine'){unlock();list.forEach((f,i)=>{const o=ac.createOscillator(),g=ac.createGain(),t=ac.currentTime+i*.2;o.type=type;o.frequency.value=f;g.gain.value=.2;o.connect(g).connect(ac.destination);o.start(t);o.stop(t+.18)})}
+async function play(s){if(s=='own'){const f=await get('sound');if(f)return new Audio(URL.createObjectURL(f)).play()}
+tone({bell:[880,660,880,660],soft:[440,550,660],alarm:[1000,1000,1000,1000,1000]}[s]||[880,660])}
+function task(){const n=Math.floor(Date.parse(iso())/864e5),a=12+n%37,b=3+n%7,k=n%4;
+const m=[[`В ${b} коробках по ${a} карандашей. Сколько всего карандашей?`,a*b],[`Реши уравнение: x + ${a} = ${a*b}`,a*b-a],[`Найди периметр прямоугольника со сторонами ${a} см и ${b} см (в см).`,2*(a+b)],[`Велосипедист ехал ${b} ч со скоростью ${a} км/ч. Какой путь он проехал (в км)?`,a*b]][k];
+const en=['your daily routine (Present Simple)','what you are doing now (Present Continuous)','your room (there is / there are)','what you can do (can)','your family (have got)','your favourite food (like)','yesterday (was / were)'];
+const ru=['с обращением','с однородными членами','с прямой речью','сложное, с союзом «но»','с тремя прилагательными'];
+return{m,en:en[n%en.length],ru:ru[n%ru.length]}}
+function streak(){let n=0,d=new Date();if(!S.done[iso(d)])d.setDate(d.getDate()-1);while(S.done[iso(d)]){n++;d.setDate(d.getDate()-1)}return n}
+const views=[
+()=>{const w=(new Date(date+'T12:00').getDay()+6)%7;
+return `<div class="row">${days.map((d,i)=>`<button class="${i==day?'on':''}" onclick="day=${i};draw()">${d}</button>`).join('')}</div>
+<div class="card"><b>Уроки</b>${S.week[day].map((l,i)=>`<div class="row">${i+1}<input value="${esc(l.n)}" placeholder="Урок" onchange="S.week[day][${i}].n=this.value;save()"><input style="width:80px" value="${esc(l.r)}" placeholder="Каб." onchange="S.week[day][${i}].r=this.value;save()"><button onclick="S.week[day].splice(${i},1);save();draw()">✕</button></div>`).join('')}<button onclick="S.week[day].push({n:'',r:''});save();draw()">+ урок</button></div>
+<div class="card"><b>Замены на дату</b><input type="date" value="${date}" onchange="date=this.value||iso();draw()">${w>5?'Воскресенье':(S.week[w].map((l,i)=>{const c=S.changes[date+'_'+i]||{};return `<div class="row">${i+1}<input placeholder="${esc(l.n)}" value="${esc(c.n)}" onchange="change(${i},'n',this.value)"><input style="width:80px" placeholder="${esc(l.r)}" value="${esc(c.r)}" onchange="change(${i},'r',this.value)"></div>`}).join('')||'Сначала добавьте уроки в этот день недели')}</div>
+<div class="card"><b>Звонки</b>${S.bells.map((b,i)=>`<div class="row">${i+1}<input type="time" value="${b.a}" onchange="S.bells[${i}].a=this.value;save()"><input type="time" value="${b.b}" onchange="S.bells[${i}].b=this.value;save()"><button onclick="S.bells.splice(${i},1);save();draw()">✕</button></div>`).join('')}<button onclick="S.bells.push({a:'',b:''});save();draw()">+ звонок</button></div>`},
+()=>{const t=task(),d=S.done[iso()];return `<div class="card">🔥 Дней подряд: ${streak()}</div>
+<div class="card"><b>Математика</b><p>${t.m[0]}</p><input id="ans" inputmode="numeric" placeholder="Ответ"><button onclick="check()">Проверить</button> <span id="res"></span></div>
+<div class="card"><b>Английский</b><p>Составь предложение: ${t.en}</p><input placeholder="Твоё предложение"></div>
+<div class="card"><b>Русский</b><p>Составь предложение ${t.ru}.</p><input placeholder="Твоё предложение"></div>
+<button class="${d?'on':''}" onclick="S.done[iso()]=true;save();draw()">${d?'Сегодня выполнено ✓':'Отметить день выполненным'}</button>`},
+()=>`<div class="card"><input id="rt" placeholder="О чём напомнить"><input id="rw" type="datetime-local"><select id="rs"><option value="bell">Звонок</option><option value="soft">Мягкий</option><option value="alarm">Будильник</option><option value="own">Свой файл</option></select><label><input type="checkbox" id="rd" style="width:auto"> каждый день</label><br><button onclick="play($('#rs').value)">▶ Послушать</button> <button class="on" onclick="addRem()">Добавить</button><p>Свой звук:<input type="file" accept="audio/*" onchange="put('sound',this.files[0])"></p><small>Напоминания звучат, только пока приложение открыто на экране. Для важных дел ставь ещё и будильник.</small></div>${S.rem.map((r,i)=>`<div class="card row"><span style="flex:1">${esc(r.t)}<br><small>${esc(r.w.replace('T',' '))}${r.d?' · ежедневно':''}</small></span><button onclick="S.rem.splice(${i},1);save();draw()">✕</button></div>`).join('')}`,
+()=>`<div class="card"><b>Мои учебники (файлы)</b><input type="file" accept=".pdf" onchange="addBook(this.files[0])"><div id="books"></div></div>
+<div class="card"><b>Ссылки на учебники и разборы</b><input id="ln" placeholder="Название"><input id="lu" placeholder="https://..."><button onclick="addLink()">Добавить</button>${S.links.map((l,i)=>`<div class="row"><a style="flex:1;color:var(--t)" target="_blank" href="${esc(l.u)}">${esc(l.n)}</a><button onclick="S.links.splice(${i},1);save();draw()">✕</button></div>`).join('')}</div>`,
+()=>`<div class="card"><button onclick="S.theme=S.theme=='dark'?'light':'dark';save();draw()">Светлая / тёмная</button><p>Цвет:<input type="color" value="${S.color}" onchange="S.color=this.value;save();draw()"></p><p>Обои:<input type="file" accept="image/*" onchange="put('wall',this.files[0]).then(wall)"></p><button onclick="put('wall',null).then(wall)">Убрать обои</button></div>`];
+function change(i,k,v){const id=date+'_'+i;S.changes[id]={...S.changes[id],[k]:v};save()}
+function check(){$('#res').textContent=Number($('#ans').value.trim())===task().m[1]?'Верно! 🎉':'Пока нет. Перечитай условие и проверь действие.'}
+function addRem(){const t=$('#rt').value,w=$('#rw').value;if(!t||!w)return alert('Заполни текст и время');S.rem.push({t,w,s:$('#rs').value,d:$('#rd').checked});save();draw()}
+function addLink(){const n=$('#ln').value,u=$('#lu').value.trim();if(!n||!/^https?:\/\//.test(u))return alert('Нужны название и ссылка с https://');S.links.push({n,u});save();draw()}
+async function addBook(f){if(f){await put('book:'+f.name,f);draw()}}
+async function books(){for(const k of await keys()){if(!String(k).startsWith('book:'))continue;const f=await get(k),a=document.createElement('a');a.textContent='📘 '+k.slice(5);a.href=URL.createObjectURL(f);a.download=k.slice(5);a.style.cssText='display:block;color:var(--t);padding:6px 0';$('#books')?.append(a)}}
+async function wall(){const f=await get('wall');$('#bg').style.backgroundImage=f?`url(${URL.createObjectURL(f)})`:''}
+function draw(){document.body.className=S.theme;document.documentElement.style.setProperty('--a',S.color);$('#m').innerHTML=views[tab]();
+$('#n').innerHTML=['📅 Уроки','✅ Задания','⏰ Напомн.','📚 Книги','🎨 Тема'].map((x,i)=>`<button class="${i==tab?'on':''}" onclick="tab=${i};draw()">${x}</button>`).join('');if(tab==3)books()}
+setInterval(()=>{const now=Date.now();let hit=false;S.rem=S.rem.filter(r=>{let t=new Date(r.w).getTime();if(t>now)return true;hit=true;play(r.s);setTimeout(()=>alert('⏰ '+r.t),1200);if(!r.d)return false;const d=new Date(r.w);while(d<=now)d.setDate(d.getDate()+1);r.w=iso(d)+r.w.slice(10);return true});if(hit){save();if(tab==2)draw()}},5000);
+let taps=0;$('#title').onclick=()=>{if(++taps<5)return;taps=0;$('#car').style.display='flex';tone([120,180,260,380,520,700],'sawtooth');setTimeout(()=>$('#car').style.display='none',2500)};
+draw();wall();
+</script></body></html>
